@@ -1,0 +1,106 @@
+goal: >
+  Build ouroboros-memory, a standalone Python extension for Ouroboros that embeds
+  and persists session artifacts (interview, seed, run, evaluate) into a local
+  vector database, enabling semantic recall of past session context in future
+  ooo workflows. Secondary feature: parse /insights reports to store friction
+  patterns and suggest CLAUDE.md improvements.
+
+constraints:
+  - Python 3.12+
+  - Ouroboros as Python dependency (import SQLAlchemy models, read-only DB access)
+  - No modification to the Ouroboros original repository
+  - SQLite + sqlite-vec for vector storage (local, no external DB server)
+  - Voyage AI (voyage-4) for embeddings, VOYAGE_API_KEY env var
+  - MCP Python SDK for tool server (stdio mode)
+  - uv for packaging and distribution
+  - All code, comments, and docs in English
+  - Separate DB file at ~/.ouroboros-memory/memory.db
+  - Graceful handling when VOYAGE_API_KEY is not set (guide user to setup)
+
+acceptance_criteria:
+  - store_session MCP tool stores 4 embeddings (interview, seed, run, evaluate) from the latest completed Ouroboros session for the current project
+  - store_session auto-selects the latest completed session by git root path when called without parameters
+  - recall_context MCP tool performs hybrid search (git root filter + semantic similarity) and returns top-5 raw results
+  - recall_context supports type filter parameter (interview|seed|run|evaluate|insight)
+  - Lazy store mechanism triggers automatic storage of unstored sessions during recall_context calls
+  - forget MCP tool deletes memories by session ID or wipes all memories for a project
+  - list_sessions MCP tool returns session metadata list
+  - status MCP tool returns total sessions, per-project counts, storage size, last stored timestamp
+  - insights_digest MCP tool parses /insights report from session context and stores as type="insight"
+  - insights_digest proposes CLAUDE.md improvements and applies only after user approval
+  - CLI install command auto-configures settings.json MCP entry and CLAUDE.md rules
+  - CLI uninstall command cleanly removes all configuration
+  - Single memory table with type field discrimination (interview|seed|run|evaluate|insight)
+  - Chunk-level embedding and search (not session-level)
+  - Unit tests with mocked external dependencies (Voyage AI, Ouroboros DB)
+
+ontology_schema:
+  name: OuroborosMemory
+  description: Domain model for session artifact memory with vector embeddings
+  fields:
+    - name: id
+      type: string
+      description: UUID v4 primary key
+    - name: session_id
+      type: string
+      description: Ouroboros session ID reference
+    - name: project_path
+      type: string
+      description: Git root path identifying the project
+    - name: type
+      type: string
+      description: "Memory type: interview | seed | run | evaluate | insight"
+    - name: content
+      type: string
+      description: Raw text content of the artifact
+    - name: embedding
+      type: array
+      description: Vector embedding from Voyage AI (voyage-4)
+    - name: metadata
+      type: object
+      description: Additional metadata (timestamp, model, session info)
+    - name: created_at
+      type: string
+      description: ISO 8601 timestamp
+
+evaluation_principles:
+  - name: functional_completeness
+    description: All 6 MCP tools work correctly with proper input/output
+    weight: 0.3
+  - name: recall_quality
+    description: recall_context returns semantically relevant results for given queries
+    weight: 0.25
+  - name: data_integrity
+    description: Lazy store ensures no completed sessions are missed in memory
+    weight: 0.2
+  - name: installation_experience
+    description: install/uninstall commands correctly configure Claude Code environment
+    weight: 0.15
+  - name: independence
+    description: Works without any Ouroboros source modification, reads DB as read-only
+    weight: 0.1
+
+exit_conditions:
+  - name: all_tools_functional
+    description: All 6 MCP tools pass unit tests
+    criteria: 100% of MCP tool unit tests pass
+  - name: store_recall_cycle
+    description: Complete store → recall cycle works end-to-end
+    criteria: store_session stores embeddings and recall_context retrieves them with correct similarity ranking
+  - name: lazy_store_verified
+    description: Lazy store mechanism catches unstored sessions
+    criteria: recall_context automatically stores a previously unstored session before returning results
+  - name: install_verified
+    description: CLI install/uninstall works correctly
+    criteria: install adds MCP entry to settings.json and rules to CLAUDE.md, uninstall removes them
+
+metadata:
+  version: "1.0"
+  interview_id: interview_20260317_052714
+  ambiguity_score: 0.15
+  generated_at: "2026-03-17T05:35:00Z"
+  prd_changes_from_original:
+    - "LLM calls via Claude Code subprocess instead of Anthropic SDK"
+    - "Embeddings via Voyage AI (voyage-4) instead of LiteLLM"
+    - "No Ouroboros source modification - MCP + CLAUDE.md rules approach"
+    - "Lazy store pattern for guaranteed session capture"

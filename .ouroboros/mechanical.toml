@@ -1,0 +1,2 @@
+build = "uv build"
+static = "uv run mypy src/ --ignore-missing-imports"
